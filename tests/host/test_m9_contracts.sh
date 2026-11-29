@@ -181,11 +181,15 @@ grep -Fq 'selecting the full tier' "$root/scripts/m8-tier.sh" || {
   echo 'FAIL: the tier selector must fail closed on an untrusted diff' >&2
   exit 1
 }
-grep -Fq 'fetch-depth: ${{ github.event_name == '\''pull_request'\'' && 0 || 1 }}' \
+grep -Fq "fetch-depth: \${{ github.event_name != 'pull_request' && 1 || 0 }}" \
   "$smoke_job" || {
-  echo 'FAIL: only pull request runs need full history for the base diff' >&2
+  echo 'FAIL: pull request runs need full history, and the falsy 0 of a `&& 0 || 1` idiom fetches one commit' >&2
   exit 1
 }
+if grep -Fq "github.event_name == 'pull_request' && 0 || 1" "$smoke_job"; then
+  echo 'FAIL: `&& 0 || 1` is not a ternary in the expression language; 0 is falsy and the result is 1' >&2
+  exit 1
+fi
 grep -Fq 'inputs.force_full' "$smoke_job" || {
   echo 'FAIL: manual dispatch must be able to force the full M8 tier' >&2
   exit 1

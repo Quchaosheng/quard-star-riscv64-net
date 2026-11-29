@@ -354,6 +354,13 @@ pipeline still exited 0, and the reader treated an empty list as a
 documentation-only change. A gate that cannot see the diff must run the tier,
 not skip it.
 
+The same runs exposed why the revision was never fetched: the checkout asked for
+`fetch-depth: ${{ ... && 0 || 1 }}`, which is not a ternary — `0` is falsy in the
+expression language, so it selected `1` and every pull request classified its
+changes from a single-commit clone. The expression is inverted now, so pull
+requests fetch full history and a documentation-only change really does skip the
+runtime tier instead of landing on the fail-closed path.
+
 The job records the selected tier, its source revision, its own smoke wall time,
 and the restored cache size. Six consecutive successful weekly runs, 2026-10-25
 to 2026-11-30, measured 31-44 s of smoke wall time (36 s in the last three),

@@ -24,8 +24,12 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          # A pull request diff needs the base commit to classify changed paths.
-          fetch-depth: ${{ github.event_name == 'pull_request' && 0 || 1 }}
+          # `... && 0 || 1` looks like a ternary but is not one: 0 is falsy in
+          # the expression language, so it yields 1 and only the merge commit is
+          # fetched. That is why the changed-path diff could never be computed
+          # (runs 38252078739 and 46376364445 both fell back to the full tier).
+          # Invert the operands so the truthy branch carries the 1.
+          fetch-depth: ${{ github.event_name != 'pull_request' && 1 || 0 }}
           submodules: true
       - name: Select runtime tier from changed paths
         if: github.event_name == 'pull_request'
