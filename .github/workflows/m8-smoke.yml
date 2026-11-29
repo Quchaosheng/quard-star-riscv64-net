@@ -33,9 +33,12 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          set -eu
-          tier=$(git diff --name-only -z --diff-filter=ACDMRTUXB \
-            "$BASE_SHA...$HEAD_SHA" | ./scripts/m8-paths.sh)
+          # m8-tier.sh selects the tier and fails closed: a missing revision,
+          # a git error or an empty path list selects "full" instead of being
+          # read as documentation-only. Keep pipefail here as well, so a
+          # failure cannot be masked by the last command in a pipeline.
+          set -euo pipefail
+          tier=$(./scripts/m8-tier.sh "$BASE_SHA" "$HEAD_SHA")
           if [ "${{ inputs.force_full }}" = 'true' ]; then
             echo "changed-path tier: $tier (manual override forces full)"
             tier=full

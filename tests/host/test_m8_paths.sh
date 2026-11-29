@@ -16,7 +16,10 @@ expect_tier() {
     fail "[$*] should select tier $expected, got $actual"
 }
 
-expect_tier none
+# An empty path list is what a failed or truncated diff looks like, not proof
+# that the change is documentation-only, so it must select the full tier.
+expect_tier full
+expect_tier full ''
 expect_tier none README.md
 expect_tier none README.zh-CN.md README.md docs/build-debug.md
 expect_tier none README.md docs/build-debug.zh-CN.md THIRD_PARTY.md

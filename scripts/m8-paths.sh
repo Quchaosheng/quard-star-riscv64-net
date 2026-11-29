@@ -10,12 +10,19 @@ set -eu
 # platform/, patches/, third_party/, user/, the runtime build and test scripts,
 # Makefile and the workflow itself. There is deliberately no reduced runtime
 # tier, because a partial smoke would be indistinguishable from M8 acceptance.
+#
+# This script classifies a path list; it does not obtain one. An empty list is
+# therefore not evidence of a documentation-only change -- it is what a failed
+# or truncated diff looks like -- so it selects the full tier. m8-tier.sh owns
+# the diff and the same fail-closed rule.
 root=${QS_ROOT:-$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)}
 
 doc_re='^([^/]*\.md$|docs/|LICENSE$)'
+seen=0
 
 while IFS= read -r -d '' path || [ -n "$path" ]; do
   [ -n "$path" ] || continue
+  seen=$((seen + 1))
   case "$path" in
     */) continue ;;
   esac
@@ -24,5 +31,10 @@ while IFS= read -r -d '' path || [ -n "$path" ]; do
     exit 0
   fi
 done
+
+if [ "$seen" -eq 0 ]; then
+  echo full
+  exit 0
+fi
 
 echo none

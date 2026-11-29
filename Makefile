@@ -94,6 +94,7 @@ test-host:
 	./tests/host/test_m8_contracts.sh
 	./tests/host/test_m8_artifact_provenance.sh
 	./tests/host/test_m8_paths.sh
+	./tests/host/test_m8_tier.sh
 	./tests/host/test_m8_smoke_script.sh
 	./tests/host/test_m9_contracts.sh
 	./tests/host/test_docs_i18n.sh
