@@ -334,7 +334,8 @@ GitHub Actions runs host tests on every push and pull request. The host job is
 host-only and does not establish QEMU, TAP, networking, or PMP evidence. M8
 runs weekly, on manual dispatch, and automatically for every `v*` release tag.
 Pull requests are qualified by changed path: `scripts/m8-tier.sh` diffs the
-pull request base against its head and maps the result through
+pull request base against the checked-out pull request revision (the merge
+result, which is base plus the change) and maps the result through
 `scripts/m8-paths.sh` to a runtime tier, so a documentation-only change skips
 the runtime tier while any change under `kernel/`, `trusted/`, `platform/`,
 `patches/`, `third_party/`, `user/`, the runtime build and test scripts, the

@@ -170,7 +170,7 @@ grep -Fq './scripts/m8-tier.sh' "$smoke_job" || {
 }
 grep -Fq 'diff --name-only -z --diff-filter=ACDMRTUXB' \
   "$root/scripts/m8-tier.sh" || {
-  echo 'FAIL: the tier selector must diff the pull request base against its head' >&2
+  echo 'FAIL: the tier selector must diff the pull request base against the checked-out pull request revision' >&2
   exit 1
 }
 grep -Fq 'set -euo pipefail' "$smoke_job" || {

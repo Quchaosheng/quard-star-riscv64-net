@@ -5,6 +5,12 @@ set -euo pipefail
 #
 #   m8-tier.sh <base-sha> <head-sha>
 #
+# The CI job passes the pull request base and the checked-out pull request
+# revision (the merge result), because the merge result is the tree that is
+# actually built and tested; its diff against the base is exactly the pull
+# request's change. `pull_request.head.sha` is frequently not present in the
+# checkout, and using it would fail closed on every pull request.
+#
 # The diff is taken here, not by the caller, so that a failure to produce it
 # cannot be mistaken for a documentation-only change. The classifier fails
 # closed: any of the following selects the full tier and says why on stderr.

@@ -306,7 +306,8 @@ flowchart TD
 GitHub Actions 在每次 push 和 Pull Request 时运行主机测试。主机 job 只运行主机
 测试，不能证明 QEMU、TAP、网络或 PMP 证据。M8 每周运行、可手动触发，并会为每个
 `v*` 发布标签自动运行。Pull Request 按变更路径纳入：`scripts/m8-tier.sh` 以
-Pull Request 基线与 head 比对差异，再经 `scripts/m8-paths.sh` 选择运行时层级，
+Pull Request 基线与当前检出的 Pull Request 修订（合并结果，即基线加上本次改动）
+比对差异，再经 `scripts/m8-paths.sh` 选择运行时层级，
 因此仅文档改动会跳过运行时层级，而 `kernel/`、`trusted/`、`platform/`、`patches/`、
 `third_party/`、`user/`、运行时构建与测试脚本、`Makefile` 或工作流本身的任何改动
 仍会运行完整 M8 验收层级。手动 `workflow_dispatch` 可在任意版本上强制使用完整层级。

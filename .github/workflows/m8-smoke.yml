@@ -31,7 +31,13 @@ jobs:
         if: github.event_name == 'pull_request'
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          # The checked-out revision, not `pull_request.head.sha`: for a pull
+          # request that is the merge result, whose tree is exactly base plus
+          # this pull request's changes. The head sha is frequently absent from
+          # the checkout (the same reason run 38252078739 could not diff at
+          # all), so diffing against it would send every pull request down the
+          # fail-closed path and no documentation-only change would ever skip.
+          HEAD_SHA: ${{ github.sha }}
         run: |
           # m8-tier.sh selects the tier and fails closed: a missing revision,
           # a git error or an empty path list selects "full" instead of being
