@@ -24,18 +24,31 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          # A pull request diff needs the base commit to classify changed paths.
-          fetch-depth: ${{ github.event_name == 'pull_request' && 0 || 1 }}
+          # `... && 0 || 1` looks like a ternary but is not one: 0 is falsy in
+          # the expression language, so it yields 1 and only the merge commit is
+          # fetched. That is why the changed-path diff could never be computed
+          # (runs 38252078739 and 46376364445 both fell back to the full tier).
+          # Invert the operands so the truthy branch carries the 1.
+          fetch-depth: ${{ github.event_name != 'pull_request' && 1 || 0 }}
           submodules: true
       - name: Select runtime tier from changed paths
         if: github.event_name == 'pull_request'
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          # The checked-out revision, not `pull_request.head.sha`: for a pull
+          # request that is the merge result, whose tree is exactly base plus
+          # this pull request's changes. The head sha is frequently absent from
+          # the checkout (the same reason run 38252078739 could not diff at
+          # all), so diffing against it would send every pull request down the
+          # fail-closed path and no documentation-only change would ever skip.
+          HEAD_SHA: ${{ github.sha }}
         run: |
-          set -eu
-          tier=$(git diff --name-only -z --diff-filter=ACDMRTUXB \
-            "$BASE_SHA...$HEAD_SHA" | ./scripts/m8-paths.sh)
+          # m8-tier.sh selects the tier and fails closed: a missing revision,
+          # a git error or an empty path list selects "full" instead of being
+          # read as documentation-only. Keep pipefail here as well, so a
+          # failure cannot be masked by the last command in a pipeline.
+          set -euo pipefail
+          tier=$(./scripts/m8-tier.sh "$BASE_SHA" "$HEAD_SHA")
           if [ "${{ inputs.force_full }}" = 'true' ]; then
             echo "changed-path tier: $tier (manual override forces full)"
             tier=full

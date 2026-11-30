@@ -200,7 +200,7 @@ make test-host
 `test-build` 目标是依赖构建产物的构建契约，不属于仅主机测试。主机测试不会启动
 QEMU、创建 TAP 接口或启动系统；系统本身通过 `make run` 或 `make m8-smoke` 启动。
 
-`test-host` 目标包含 86 个 shell 检查：65 个行为、脚本和运行检查，加上 21 个源码契约
+`test-host` 目标包含 89 个 shell 检查：68 个行为、脚本和运行检查，加上 21 个源码契约
 检查。单独的 `test-build` 目标再增加 1 个依赖构建产物的构建契约。这些是脚本数量，
 不是单个断言数量，也不是 QEMU 运行时用例数量。
 
@@ -305,14 +305,31 @@ flowchart TD
 
 GitHub Actions 在每次 push 和 Pull Request 时运行主机测试。主机 job 只运行主机
 测试，不能证明 QEMU、TAP、网络或 PMP 证据。M8 每周运行、可手动触发，并会为每个
-`v*` 发布标签自动运行。Pull Request 按变更路径纳入：`scripts/m8-paths.sh` 以
-Pull Request 基线提交比对差异并选择运行时层级，因此仅文档改动会跳过运行时层级，
-而 `kernel/`、`trusted/`、`platform/`、`patches/`、`third_party/`、`user/`、
-运行时构建与测试脚本、`Makefile` 或工作流本身的任何改动仍会运行完整 M8 验收层级。
-手动 `workflow_dispatch` 可在任意版本上强制使用完整层级。层级划分刻意保持粗粒度：
-不提供裁剪版运行时层级，因为部分冒烟与完整 M8 验收无法区分。job 会记录所选层级、
-源码版本、自身冒烟墙钟时间以及恢复出的缓存大小，因此“层级设为必需”所需的缓存、
-运行时长与成本都可以从留存运行中测量。该层级在 Pull Request 上先作为参考性证据运行；
+`v*` 发布标签自动运行。Pull Request 按变更路径纳入：`scripts/m8-tier.sh` 以
+Pull Request 基线与当前检出的 Pull Request 修订（合并结果，即基线加上本次改动）
+比对差异，再经 `scripts/m8-paths.sh` 选择运行时层级，
+因此仅文档改动会跳过运行时层级，而 `kernel/`、`trusted/`、`platform/`、`patches/`、
+`third_party/`、`user/`、运行时构建与测试脚本、`Makefile` 或工作流本身的任何改动
+仍会运行完整 M8 验收层级。手动 `workflow_dispatch` 可在任意版本上强制使用完整层级。
+层级划分刻意保持粗粒度：不提供裁剪版运行时层级，因为部分冒烟与完整 M8 验收无法区分。
+
+层级选择器按失败关闭（fail closed）处理：基线或 head 版本不在本地检出中、`git diff`
+报错、或变更路径列表为空时，都会选择完整层级并在 stderr 说明原因。这不是假设：
+该门禁的第一版把 `git diff` 直接管道给 `m8-paths.sh`，用 `set -eu` 但没有 `pipefail`。
+运行 38252078739 对一个改动了 `.github/`、`scripts/` 和 `tests/` 的 Pull Request
+选择了 `tier: none`，原因是 `git diff` 在未取到的 head 上失败，而管道仍以 0 退出，
+读取方把空列表当成了“仅文档改动”。看不到差异的门禁必须运行层级，而不是跳过。
+
+同一批运行也暴露了版本为什么从未被取到：checkout 使用了
+`fetch-depth: ${{ ... && 0 || 1 }}`，这在表达式语言里不是三元运算——`0` 是假值，
+因此实际取到的是 `1`，每个 Pull Request 都在单提交克隆上做路径判定。现在表达式已
+取反：Pull Request 会取完整历史，仅文档改动会真正跳过运行时层级，而不是落到
+失败关闭路径上。
+
+job 会记录所选层级、源码版本、自身冒烟墙钟时间以及恢复出的缓存大小。2026-10-25 至
+2026-11-30 连续六次成功的每周运行测得：冒烟墙钟时间 31-44 秒（最近三次均为 36 秒），
+`out/m8` 输出 60 MB，恢复缓存 467 MB，整个 job 墙钟时间 3.7-4.8 分钟，涵盖依赖安装、
+缓存构建、冒烟、产物上传与清理。该层级在 Pull Request 上先作为参考性证据运行；
 只有当这些运行显示缓存命中率与冒烟时长可接受后，才应在分支保护中将其设为必需。
 
 `host-tests` job 中的 `make test-host` 只执行 Makefile 中 `test-host` 注册的脚本，

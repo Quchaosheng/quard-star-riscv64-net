@@ -218,7 +218,7 @@ artifact-dependent build contract and is not part of host-only testing. Host
 tests do not start QEMU, create a TAP interface, or boot the system; the
 system itself starts through `make run` or `make m8-smoke`.
 
-The `test-host` target contains 88 shell checks: 67 behavior, script, and
+The `test-host` target contains 89 shell checks: 68 behavior, script, and
 runtime checks plus 21 source-contract checks. The separate `test-build`
 target adds one artifact-dependent build contract. These are script counts,
 not claims about individual assertions or QEMU runtime cases.
@@ -333,19 +333,42 @@ flowchart TD
 GitHub Actions runs host tests on every push and pull request. The host job is
 host-only and does not establish QEMU, TAP, networking, or PMP evidence. M8
 runs weekly, on manual dispatch, and automatically for every `v*` release tag.
-Pull requests are added by changed path: `scripts/m8-paths.sh` maps the diff
-against the pull request base to a runtime tier, so a documentation-only change
-skips the runtime tier while any change under `kernel/`, `trusted/`,
-`platform/`, `patches/`, `third_party/`, `user/`, the runtime build and test
-scripts, the `Makefile` or the workflow itself still runs the full M8
-acceptance tier. A manual `workflow_dispatch` can force the full tier on any
-revision. The tier decision is deliberately coarse: no reduced runtime tier
-exists, because a partial smoke is indistinguishable from full M8 acceptance.
-The job records the selected tier, its source revision, its own smoke wall
-time, and the restored cache size, so the cache, runtime and cost of making the
-tier required can be measured from retained runs. The tier is scheduled on pull
-requests as informational evidence; branch protection should require it only
-once those runs show the cache hit rate and smoke duration are acceptable.
+Pull requests are qualified by changed path: `scripts/m8-tier.sh` diffs the
+pull request base against the checked-out pull request revision (the merge
+result, which is base plus the change) and maps the result through
+`scripts/m8-paths.sh` to a runtime tier, so a documentation-only change skips
+the runtime tier while any change under `kernel/`, `trusted/`, `platform/`,
+`patches/`, `third_party/`, `user/`, the runtime build and test scripts, the
+`Makefile` or the workflow itself still runs the full M8 acceptance tier. A
+manual `workflow_dispatch` can force the full tier on any revision. The tier
+decision is deliberately coarse: no reduced runtime tier exists, because a
+partial smoke is indistinguishable from full M8 acceptance.
+
+The selector fails closed. A base or head revision that is not in the checkout,
+a `git diff` error, or an empty changed-path list selects the full tier and says
+so on stderr. That is not hypothetical: the first version of this gate piped the
+diff straight into `m8-paths.sh` under `set -eu` without `pipefail`. Run
+38252078739 selected `tier: none` for a pull request that changed `.github/`,
+`scripts/` and `tests/`, because `git diff` failed on an un-fetched head, the
+pipeline still exited 0, and the reader treated an empty list as a
+documentation-only change. A gate that cannot see the diff must run the tier,
+not skip it.
+
+The same runs exposed why the revision was never fetched: the checkout asked for
+`fetch-depth: ${{ ... && 0 || 1 }}`, which is not a ternary — `0` is falsy in the
+expression language, so it selected `1` and every pull request classified its
+changes from a single-commit clone. The expression is inverted now, so pull
+requests fetch full history and a documentation-only change really does skip the
+runtime tier instead of landing on the fail-closed path.
+
+The job records the selected tier, its source revision, its own smoke wall time,
+and the restored cache size. Six consecutive successful weekly runs, 2026-10-25
+to 2026-11-30, measured 31-44 s of smoke wall time (36 s in the last three),
+60 MB of `out/m8` output and a 467 MB restored cache, inside 3.7-4.8 min of job
+wall time covering dependency install, cached build, smoke, artifact upload and
+cleanup. The tier is scheduled on pull requests as informational evidence;
+branch protection should require it only once those runs show the cache hit rate
+and smoke duration are acceptable.
 
 The `host-tests` job's `make test-host` command is host-only and runs the
 scripts registered under `test-host`; it never starts QEMU or TAP. The M8 job

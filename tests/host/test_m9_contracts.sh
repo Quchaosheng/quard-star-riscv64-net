@@ -164,19 +164,32 @@ grep -Eq '^[[:space:]]+pull_request:[[:space:]]*$' "$release_trigger" || {
   echo 'FAIL: m8-smoke must run the runtime tier on pull requests' >&2
   exit 1
 }
-grep -Fq './scripts/m8-paths.sh' "$smoke_job" || {
+grep -Fq './scripts/m8-tier.sh' "$smoke_job" || {
   echo 'FAIL: changed paths must select the runtime tier' >&2
   exit 1
 }
-grep -Fq 'git diff --name-only -z --diff-filter=ACDMRTUXB' "$smoke_job" || {
-  echo 'FAIL: the tier selector must diff the pull request base against its head' >&2
+grep -Fq 'diff --name-only -z --diff-filter=ACDMRTUXB' \
+  "$root/scripts/m8-tier.sh" || {
+  echo 'FAIL: the tier selector must diff the pull request base against the checked-out pull request revision' >&2
   exit 1
 }
-grep -Fq 'fetch-depth: ${{ github.event_name == '\''pull_request'\'' && 0 || 1 }}' \
+grep -Fq 'set -euo pipefail' "$smoke_job" || {
+  echo 'FAIL: a masked pipeline error must fail the tier step' >&2
+  exit 1
+}
+grep -Fq 'selecting the full tier' "$root/scripts/m8-tier.sh" || {
+  echo 'FAIL: the tier selector must fail closed on an untrusted diff' >&2
+  exit 1
+}
+grep -Fq "fetch-depth: \${{ github.event_name != 'pull_request' && 1 || 0 }}" \
   "$smoke_job" || {
-  echo 'FAIL: only pull request runs need full history for the base diff' >&2
+  echo 'FAIL: pull request runs need full history, and the falsy 0 of a `&& 0 || 1` idiom fetches one commit' >&2
   exit 1
 }
+if grep -Fq "github.event_name == 'pull_request' && 0 || 1" "$smoke_job"; then
+  echo 'FAIL: `&& 0 || 1` is not a ternary in the expression language; 0 is falsy and the result is 1' >&2
+  exit 1
+fi
 grep -Fq 'inputs.force_full' "$smoke_job" || {
   echo 'FAIL: manual dispatch must be able to force the full M8 tier' >&2
   exit 1
