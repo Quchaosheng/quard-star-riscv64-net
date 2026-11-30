@@ -95,6 +95,10 @@ void os_main(const void *fdt)
 {
    printk("QS:BOOT_OK\n");
    printk("QS:KERNEL_READY\n");
+   // Probe only (closed without merging): emit a runtime failure marker that no
+   // host source-contract check inspects, to show that the changed-path runtime
+   // tier is the gate that catches it.
+   printk("QS:TEST_FAIL:probe:runtime-only-failure\n");
    // 内存分配器初始化
    frame_alloctor_init();
    //初始化内存
